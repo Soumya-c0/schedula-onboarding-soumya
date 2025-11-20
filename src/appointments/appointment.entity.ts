@@ -20,8 +20,8 @@ export class Appointment {
   @JoinColumn({ name: 'patientId' })
   patient?: Patient;
 
-  @Column({ type: 'uuid', nullable: true })
-  patientId?: string;
+  @Column({ type: 'int', nullable: true })
+  patientId?: number;
 
   // Linked user entity (required in your code)
   @ManyToOne(() => User, { nullable: false })
@@ -53,4 +53,16 @@ export class Appointment {
 
   @CreateDateColumn()
   createdAt!: Date;
+
+  @Column({ type: 'boolean', default: false })
+  isCancelled!: boolean;
+
+  @Column({ type: 'timestamp with time zone', nullable: true })
+  endTime?: Date;
+
+  @Column({ type: 'timestamp with time zone', nullable: true })
+  cancelledAt?: Date;
+
+  @Column({ type: 'text', nullable: true })
+  cancellationReason?: string;
 }

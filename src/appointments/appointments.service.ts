@@ -4,7 +4,7 @@ import {
   ConflictException,
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Repository, DataSource } from 'typeorm';
+import { Repository, DataSource, LessThan, MoreThan } from 'typeorm';
 import { Appointment } from './appointment.entity';
 import { Doctor } from '../doctor/doctor.entity';
 import { User } from '../user/user.entity';
@@ -162,5 +162,63 @@ export class AppointmentsService {
     if (!appt) throw new BadRequestException('Appointment not found');
 
     return appt;
+  }
+
+  async getAppointmentsForPatient(
+    patientId: number,
+    filter?: 'upcoming' | 'past' | 'cancelled',
+  ): Promise<Appointment[]> {
+    const now = new Date();
+
+    if (filter === 'upcoming') {
+      return this.apptRepo.find({
+        where: {
+          patientId,
+          scheduledAt: MoreThan(now),
+          isCancelled: false,
+          // status is not cancelled
+        },
+        // add condition for status != 'cancelled' via query builder if you store statuses as strings
+        order: { scheduledAt: 'ASC' },
+      });
+    }
+
+    if (filter === 'past') {
+      return this.apptRepo.find({
+        where: {
+          patientId,
+          scheduledAt: LessThan(now),
+          isCancelled: false,
+        },
+        order: { scheduledAt: 'DESC' },
+      });
+    }
+
+    if (filter === 'cancelled') {
+      return this.apptRepo.find({
+        where: { patientId , isCancelled: true, },
+        order: { scheduledAt: 'DESC' },
+      });
+    }
+
+    // no filter: return all
+    return this.apptRepo.find({
+      where: { patientId },
+      order: { scheduledAt: 'DESC' },
+    });
+  }
+
+  /**
+   * Cancel appointment by id: set status = 'cancelled', set cancelledAt and optionally store reason
+   */
+  async cancelAppointment(appointmentId: string, reason?: string): Promise<Appointment | null> {
+    const appt = await this.apptRepo.findOne({ where: { id: appointmentId } });
+    if (!appt) return null;
+
+    appt.isCancelled = true;
+    appt.cancelledAt = new Date();
+    appt.cancellationReason = reason ?? undefined;
+
+    return this.apptRepo.save(appt);
   }
 }
