@@ -10,6 +10,12 @@ import { VerificationModule } from './verification/verification.module';
 import { DoctorModule } from './doctor/doctor.module';
 import { AppointmentsModule } from './appointments/appointment.module';
 import { Appointment } from './appointments/appointment.entity';
+<<<<<<< Updated upstream
+=======
+import { ElasticSlot } from './elastic/elastic-slot.entity';
+import { ElasticModule } from './elastic/elastic.module';
+import { SlotAllocation } from './elastic/slot-allocation.entity'; 
+>>>>>>> Stashed changes
 
 @Module({
   imports: [
@@ -24,7 +30,11 @@ import { Appointment } from './appointments/appointment.entity';
       username: process.env.DB_USERNAME,
       password: process.env.DB_PASSWORD,
       database: process.env.DB_NAME,
+<<<<<<< Updated upstream
       entities: [User, Doctor, Patient, VerificationToken, Appointment],
+=======
+      entities: [User, Doctor, Patient, VerificationToken, Appointment, ElasticSlot, SlotAllocation,],
+>>>>>>> Stashed changes
       synchronize: true,
       logging: true,
     }),
