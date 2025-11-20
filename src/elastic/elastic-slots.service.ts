@@ -17,6 +17,8 @@ export class ElasticSlotsService {
 
     @InjectRepository(Appointment)
     private readonly appointmentRepo: Repository<Appointment>,
+
+    private readonly streamAllocationService: StreamAllocationService,
   ) {}
 
   // create or update (unique by doctorId + date)
@@ -98,5 +100,24 @@ export class ElasticSlotsService {
 
   return this.elasticRepo.save(slot);
 }
+
+async expandStreamSession(doctorId: number, date: string, addCapacity: number) {
+  const slot = await this.elasticRepo.findOne({ where: { doctorId, date } });
+  if (!slot) throw new NotFoundException('Elastic slot not found');
+
+  if (slot.mode !== 'stream') {
+    throw new BadRequestException('Expand only valid for stream mode');
+  }
+
+  slot.capacity += addCapacity;
+  await this.elasticRepo.save(slot);
+
+  return this.streamAllocationService.allocateExtraForDate(
+    doctorId,
+    date,
+    addCapacity,
+  );
+}
+
 
 }

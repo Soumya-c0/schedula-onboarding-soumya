@@ -103,4 +103,76 @@ export class StreamAllocationService {
     if (!slot) return [];
     return this.allocRepo.find({ where: { elasticSlotId: slot.id }, order: { position: 'ASC' }});
   }
+
+  async allocateExtraForDate(doctorId: number, date: string, added: number) {
+  const slot = await this.elasticRepo.findOne({ where: { doctorId, date } });
+  if (!slot) throw new BadRequestException('Slot missing');
+
+  const startOfDay = new Date(`${date}T00:00:00`);
+  const nextDay = new Date(startOfDay);
+  nextDay.setDate(nextDay.getDate() + 1);
+
+  // All non-cancelled appts
+  const appts = await this.apptRepo.find({
+    where: {
+      doctorId,
+      scheduledAt: Between(startOfDay, nextDay),
+      status: Not('cancelled'),
+    },
+    order: { createdAt: 'ASC' },
+  });
+
+  // Already allocated
+  const existing = await this.allocRepo.find({
+    where: { elasticSlotId: slot.id },
+    order: { position: 'ASC' },
+  });
+
+  const allocatedIds = new Set(existing.map(e => e.appointmentId));
+
+  const unallocated = appts.filter(a => !allocatedIds.has(a.id));
+
+  const toAllocate = unallocated.slice(0, added);
+
+  if (toAllocate.length === 0)
+    return { message: 'No new appointments to allocate', created: [] };
+
+  const baseTime = new Date(`${date}T${slot.sessionStartTime}:00`);
+  let lastPosition = existing.length;
+
+  return this.dataSource.transaction(async manager => {
+    const created = [];
+
+    for (let i = 0; i < toAllocate.length; i++) {
+      const position = lastPosition + 1;
+
+      const allocatedAt = new Date(
+        baseTime.getTime() + (position - 1) * slot.slotDuration * 60000,
+      );
+
+      const appt = toAllocate[i];
+
+      const alloc = manager.create(SlotAllocation, {
+        elasticSlotId: slot.id,
+        appointmentId: appt.id,
+        allocatedAt,
+        position,
+      });
+
+      const saved = await manager.save(alloc);
+
+      appt.scheduledAt = allocatedAt;
+      await manager.save(appt);
+
+      created.push(saved);
+      lastPosition++;
+    }
+
+    return {
+      added,
+      created,
+    };
+  });
+}
+
 }
