@@ -1,0 +1,166 @@
+import {
+  Injectable,
+  BadRequestException,
+  ConflictException,
+} from '@nestjs/common';
+import { InjectRepository } from '@nestjs/typeorm';
+import { Repository, DataSource } from 'typeorm';
+import { Appointment } from './appointment.entity';
+import { Doctor } from '../doctor/doctor.entity';
+import { User } from '../user/user.entity';
+import { SelectTimeDto } from './dto/select-time.dto';
+import { ConfirmAppointmentDto } from './dto/confirm-appointment.dto';
+import { parse } from 'date-fns';
+
+@Injectable()
+export class AppointmentsService {
+  constructor(
+    private dataSource: DataSource,
+    @InjectRepository(Appointment)
+    private apptRepo: Repository<Appointment>,
+    @InjectRepository(Doctor)
+    private doctorRepo: Repository<Doctor>,
+    @InjectRepository(User)
+    private userRepo: Repository<User>,
+  ) {}
+
+  private buildDateFromParts(dateStr: string, timeHHMM: string) {
+    return parse(`${dateStr} ${timeHHMM}`, 'yyyy-MM-dd HH:mm', new Date());
+  }
+
+  private normalizeTime(t: string): string {
+    return t.length === 8 ? t.slice(0, 5) : t;
+  }
+
+  // --------------------------------------------------------------------
+  // 1️⃣ SELECT TIME → creates a PENDING appointment
+  // --------------------------------------------------------------------
+  async selectTime(payload: SelectTimeDto) {
+    const { doctorId, userId, slotTime, date } = payload;
+
+    // --- FIX #1: Convert doctorId safely ---
+    const docIdNum = Number(doctorId);
+    if (isNaN(docIdNum))
+      throw new BadRequestException('doctorId must be a valid number');
+
+    // --- fetch doctor ---
+    const doctor = await this.doctorRepo.findOne({
+      where: { id: docIdNum },
+    });
+    if (!doctor) throw new BadRequestException('Doctor not found');
+
+    // --- fetch user ---
+    const user = await this.userRepo.findOne({ where: { id: userId } });
+    if (!user) throw new BadRequestException('User not found');
+    if (user.role !== 'patient')
+      throw new BadRequestException('Only patients can book');
+
+    // ----------------------------------------------------------------
+    //  WAVE → book a specific slot
+    // ----------------------------------------------------------------
+    if (doctor.scheduleType === 'wave') {
+      if (!slotTime)
+        throw new BadRequestException('slotTime required for wave scheduling');
+
+      const scheduledAt = this.buildDateFromParts(date, slotTime);
+
+      // count confirmed already
+      const confirmedCount = await this.apptRepo.count({
+        where: {
+          doctor: { id: doctor.id },
+          scheduledAt,
+          status: 'confirmed',
+        },
+      });
+
+      if (confirmedCount >= doctor.capacityPerSlot)
+        throw new ConflictException('Slot is full');
+
+      const appt = this.apptRepo.create({
+        doctor,
+        user,
+        scheduledAt,
+        scheduleKind: 'wave',
+        status: 'pending',
+      });
+
+      return await this.apptRepo.save(appt);
+    }
+
+    // ----------------------------------------------------------------
+    // STREAM → auto-assign next available slot
+    // ----------------------------------------------------------------
+    if (doctor.scheduleType === 'stream') {
+      const start = this.normalizeTime(doctor.consultStartTime);
+      const end = this.normalizeTime(doctor.consultEndTime);
+
+      const dayStart = this.buildDateFromParts(date, start);
+      const dayEnd = this.buildDateFromParts(date, end);
+
+      const confirmedAppointments = await this.apptRepo.find({
+        where: {
+          doctor: { id: doctor.id },
+          status: 'confirmed',
+        },
+        order: { scheduledAt: 'ASC' },
+      });
+
+      const nextTime = new Date(
+        dayStart.getTime() +
+          confirmedAppointments.length * doctor.slotDuration * 60 * 1000,
+      );
+
+      if (nextTime > dayEnd)
+        throw new ConflictException('No available time for this doctor');
+
+      const appt = this.apptRepo.create({
+        doctor,
+        user,
+        scheduledAt: nextTime,
+        scheduleKind: 'stream',
+        status: 'pending',
+      });
+
+      return await this.apptRepo.save(appt);
+    }
+
+    throw new BadRequestException('Unsupported scheduleType');
+  }
+
+  // --------------------------------------------------------------------
+  // 2️⃣ CONFIRM APPOINTMENT (pending → confirmed)
+  // --------------------------------------------------------------------
+  async confirmAppointment(dto: ConfirmAppointmentDto) {
+    const { appointmentId, userId } = dto;
+
+    const appt = await this.apptRepo.findOne({
+      where: { id: appointmentId },
+      relations: ['doctor', 'user'],
+    });
+
+    if (!appt) throw new BadRequestException('Appointment not found');
+
+    if (appt.user.id !== userId)
+      throw new BadRequestException('Appointment does not belong to this user');
+
+    if (appt.status !== 'pending')
+      throw new BadRequestException('Already confirmed');
+
+    appt.status = 'confirmed';
+    return await this.apptRepo.save(appt);
+  }
+
+  // --------------------------------------------------------------------
+  // 3️⃣ GET APPOINTMENT DETAILS
+  // --------------------------------------------------------------------
+  async getById(id: string) {
+    const appt = await this.apptRepo.findOne({
+      where: { id },
+      relations: ['doctor', 'user'],
+    });
+
+    if (!appt) throw new BadRequestException('Appointment not found');
+
+    return appt;
+  }
+}

@@ -8,7 +8,7 @@ import { VerificationToken } from './verification/verification.entity';
 import { AuthModule } from './auth/auth.module';
 import { VerificationModule } from './verification/verification.module';
 import { DoctorModule } from './doctor/doctor.module';
-import { AppointmentsModule } from './appointments/appointment.module';
+import { AppointmentsModule } from './appointments/appointments.module';
 import { Appointment } from './appointments/appointment.entity';
 
 @Module({
