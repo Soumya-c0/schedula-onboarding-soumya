@@ -31,6 +31,7 @@ import { StreamAllocationsController } from './stream-allocations.controller';
   exports: [
     ElasticSlotsService,
     StreamAllocationService,
+    TypeOrmModule,
   ],
 })
 export class ElasticModule {}
