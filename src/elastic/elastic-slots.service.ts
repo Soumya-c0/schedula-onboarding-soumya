@@ -18,6 +18,9 @@ export class ElasticSlotsService {
     @InjectRepository(Appointment)
     private readonly appointmentRepo: Repository<Appointment>,
 
+    @InjectRepository(SlotAllocation)
+    private readonly allocRepo: Repository<SlotAllocation>,
+
     private readonly streamAllocationService: StreamAllocationService,
   ) {}
 
@@ -118,6 +121,36 @@ async expandStreamSession(doctorId: number, date: string, addCapacity: number) {
     addCapacity,
   );
 }
+
+async shrinkSession(doctorId: number, date: string, reduceCapacity: number) {
+  const slot = await this.elasticRepo.findOne({ where: { doctorId, date } });
+
+  if (!slot) {
+    throw new NotFoundException('Elastic slot config not found');
+  }
+
+  if (slot.mode !== 'wave') {
+    throw new BadRequestException('Shrink only valid for wave mode');
+  }
+
+  // Count allocated appointments
+  const existingAllocations = await this.allocRepo.count({
+    where: { elasticSlotId: slot.id },
+  });
+
+  const newCapacity = slot.capacity - reduceCapacity;
+
+  if (newCapacity < existingAllocations) {
+    throw new BadRequestException(
+      `Cannot shrink below already allocated appointments (${existingAllocations})`,
+    );
+  }
+
+  slot.capacity = newCapacity;
+
+  return this.elasticRepo.save(slot);
+}
+
 
 
 }
