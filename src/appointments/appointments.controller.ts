@@ -18,6 +18,7 @@ import { SelectTimeDto } from './dto/select-time.dto';
 import { ConfirmAppointmentDto } from './dto/confirm-appointment.dto';
 import { GetAppointmentsFilterDto } from './dto/get-appointments-filter.dto';
 import { CancelAppointmentDto } from './dto/cancel-appointment.dto';
+import { RescheduleAppointmentDto } from './dto/reschedule-appointment.dto';
 
 @Controller('api/v1')
 export class AppointmentsController {
@@ -67,4 +68,18 @@ export class AppointmentsController {
     }
     return { message: 'Appointment cancelled', appointment: updated };
   }
+
+  @Patch('appointments/:id/reschedule')
+async reschedule(
+  @Param('id', ParseUUIDPipe) appointmentId: string,
+  @Body() dto: RescheduleAppointmentDto,
+) {
+  return this.appointmentsService.rescheduleAppointment(
+    appointmentId,
+    dto.userId,
+    dto.newScheduledAt,
+    dto.scheduleKind,
+  );
+}
+
 }
