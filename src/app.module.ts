@@ -12,6 +12,8 @@ import { AppointmentsModule } from './appointments/appointments.module';
 import { Appointment } from './appointments/appointment.entity';
 import { ElasticSlot } from './elastic/elastic-slot.entity';
 import { ElasticModule } from './elastic/elastic.module';
+import { SlotAllocation } from './elastic/slot-allocation.entity'; 
+
 
 @Module({
   imports: [
@@ -26,7 +28,7 @@ import { ElasticModule } from './elastic/elastic.module';
       username: process.env.DB_USERNAME,
       password: process.env.DB_PASSWORD,
       database: process.env.DB_NAME,
-      entities: [User, Doctor, Patient, VerificationToken, Appointment, ElasticSlot],
+      entities: [User, Doctor, Patient, VerificationToken, Appointment, ElasticSlot, SlotAllocation,],
       synchronize: true,
       logging: true,
     }),

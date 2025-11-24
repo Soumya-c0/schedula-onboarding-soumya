@@ -4,7 +4,7 @@ import { ElasticSlot } from './elastic-slot.entity';
 import { Repository } from 'typeorm';
 import { CreateElasticSlotDto } from './dto/create-elastic-slot.dto';
 import { Appointment } from '../appointments/appointment.entity';
-import { Between } from 'typeorm';
+import { Not, Between } from 'typeorm';
 
 @Injectable()
 export class ElasticSlotsService {
