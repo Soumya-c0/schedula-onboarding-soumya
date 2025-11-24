@@ -8,9 +8,11 @@ import {
   ParseIntPipe,
   UsePipes,
   ValidationPipe,
+  Patch,
 } from '@nestjs/common';
 import { ElasticSlotsService } from './elastic-slots.service';
 import { CreateElasticSlotDto } from './dto/create-elastic-slot.dto';
+import { ExpandSessionDto } from './dto/expand-session.dto';
 
 @Controller('api/v1')
 export class ElasticSlotsController {
@@ -35,4 +37,13 @@ export class ElasticSlotsController {
   ) {
     return this.elasticService.getSlotsForDoctor(doctorId, date);
   }
+
+  @Patch('doctors/:id/elastic-slots/expand')
+async expandSession(
+  @Param('id', ParseIntPipe) doctorId: number,
+  @Query('date') date: string,
+  @Body() dto: ExpandSessionDto,
+) {
+  return this.elasticService.expandSession(doctorId, date, dto.addCapacity);
+}
 }

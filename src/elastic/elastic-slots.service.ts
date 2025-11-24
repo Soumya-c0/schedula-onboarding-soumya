@@ -1,10 +1,13 @@
-import { Injectable, NotFoundException } from '@nestjs/common';
+import { Injectable, NotFoundException, BadRequestException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { ElasticSlot } from './elastic-slot.entity';
 import { Repository } from 'typeorm';
 import { CreateElasticSlotDto } from './dto/create-elastic-slot.dto';
 import { Appointment } from '../appointments/appointment.entity';
 import { Not, Between } from 'typeorm';
+import { SlotAllocation } from './slot-allocation.entity';
+import { StreamAllocationService } from './stream-allocation.service';
+import { DataSource } from 'typeorm';
 
 @Injectable()
 export class ElasticSlotsService {
@@ -78,4 +81,22 @@ export class ElasticSlotsService {
       currentBooked: bookedCount,
     };
   }
+
+  async expandSession(doctorId: number, date: string, addCapacity: number) {
+  const slot = await this.elasticRepo.findOne({ where: { doctorId, date } });
+
+  if (!slot) {
+    throw new NotFoundException('Elastic slot config not found for this date');
+  }
+
+  // Only allow for wave mode
+  if (slot.mode !== 'wave') {
+    throw new BadRequestException('Expand session only allowed in wave mode');
+  }
+
+  slot.capacity += addCapacity;
+
+  return this.elasticRepo.save(slot);
+}
+
 }

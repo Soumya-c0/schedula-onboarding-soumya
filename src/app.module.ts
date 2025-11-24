@@ -14,7 +14,6 @@ import { ElasticSlot } from './elastic/elastic-slot.entity';
 import { ElasticModule } from './elastic/elastic.module';
 import { SlotAllocation } from './elastic/slot-allocation.entity'; 
 
-
 @Module({
   imports: [
     ConfigModule.forRoot({
