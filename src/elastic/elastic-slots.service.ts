@@ -55,12 +55,12 @@ export class ElasticSlotsService {
         doctorId,
         scheduledAt: Between(startOfDay, nextDay),
         // only considered non-cancelled appointments
-        status: Not('cancelled'),
-      } as any, 
+        isCancelled: false,
+      } as any, // keep types simple, typeORM will accept
     });
 
     if (!slot) {
-      // if no elastic configuration exists, return a default info
+      // if no elastic configuration exists, return a default info (so UI can show fallback)
       return {
         doctorId,
         date,

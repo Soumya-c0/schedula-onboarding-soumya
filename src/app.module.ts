@@ -8,14 +8,12 @@ import { VerificationToken } from './verification/verification.entity';
 import { AuthModule } from './auth/auth.module';
 import { VerificationModule } from './verification/verification.module';
 import { DoctorModule } from './doctor/doctor.module';
-import { AppointmentsModule } from './appointments/appointment.module';
+import { AppointmentsModule } from './appointments/appointments.module';
 import { Appointment } from './appointments/appointment.entity';
-<<<<<<< Updated upstream
-=======
 import { ElasticSlot } from './elastic/elastic-slot.entity';
 import { ElasticModule } from './elastic/elastic.module';
 import { SlotAllocation } from './elastic/slot-allocation.entity'; 
->>>>>>> Stashed changes
+
 
 @Module({
   imports: [
@@ -30,11 +28,7 @@ import { SlotAllocation } from './elastic/slot-allocation.entity';
       username: process.env.DB_USERNAME,
       password: process.env.DB_PASSWORD,
       database: process.env.DB_NAME,
-<<<<<<< Updated upstream
-      entities: [User, Doctor, Patient, VerificationToken, Appointment],
-=======
       entities: [User, Doctor, Patient, VerificationToken, Appointment, ElasticSlot, SlotAllocation,],
->>>>>>> Stashed changes
       synchronize: true,
       logging: true,
     }),
@@ -43,6 +37,7 @@ import { SlotAllocation } from './elastic/slot-allocation.entity';
     VerificationModule,
     DoctorModule,
     AppointmentsModule, 
+    ElasticModule,
   ],
 })
 export class AppModule {}

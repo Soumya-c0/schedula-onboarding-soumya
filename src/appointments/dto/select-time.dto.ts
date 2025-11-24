@@ -1,16 +1,20 @@
-import { IsUUID, IsOptional, IsString, Matches } from 'class-validator';
+import { IsNotEmpty, IsString, IsUUID, IsDateString, IsNumber } from 'class-validator';
+import { Type } from 'class-transformer';
 
 export class SelectTimeDto {
-  @IsUUID()
-  doctorId!: string;
+  @IsNotEmpty()
+  @Type(() => Number)
+  @IsNumber()
+  doctorId!: number;
 
+  @IsNotEmpty()
   @IsUUID()
-  userId!: string; // patient user id
+  userId!: string;
 
-  @IsOptional()
+  @IsNotEmpty()
+  @IsDateString()
+  date!: string;
+
   @IsString()
-  // expected HH:mm format for wave bookings (server converts to date)
-  @Matches(/^\d{2}:\d{2}$/, { message: 'slotTime must be HH:mm' })
   slotTime?: string;
 }
-
