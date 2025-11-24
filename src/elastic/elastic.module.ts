@@ -34,3 +34,4 @@ import { StreamAllocationsController } from './stream-allocations.controller';
   ],
 })
 export class ElasticModule {}
+

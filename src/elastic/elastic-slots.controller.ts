@@ -13,6 +13,7 @@ import {
 import { ElasticSlotsService } from './elastic-slots.service';
 import { CreateElasticSlotDto } from './dto/create-elastic-slot.dto';
 import { ExpandSessionDto } from './dto/expand-session.dto';
+import { ExpandStreamSessionDto } from './dto/expand-stream.dto';
 
 @Controller('api/v1')
 export class ElasticSlotsController {
@@ -46,4 +47,30 @@ async expandSession(
 ) {
   return this.elasticService.expandSession(doctorId, date, dto.addCapacity);
 }
+
+@Post(':doctorId/stream/expand')
+expandStream(
+  @Param('doctorId') doctorId: number,
+  @Query('date') date: string,
+  @Body() dto: ExpandStreamSessionDto,
+) {
+  return this.elasticService.expandStreamSession(
+    doctorId,
+    date,
+    dto.addCapacity,
+  );
+}
+
+@Patch('doctors/:id/elastic-slots/stream/expand')
+  async expandStreamPatch(
+    @Param('id', ParseIntPipe) doctorId: number,
+    @Query('date') date: string,
+    @Body() dto: ExpandStreamSessionDto,
+  ) {
+    return this.elasticService.expandStreamSession(
+      doctorId,
+      date,
+      dto.addCapacity,
+    );
+  }
 }

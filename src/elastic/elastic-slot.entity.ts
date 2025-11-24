@@ -41,3 +41,4 @@ export class ElasticSlot {
   @UpdateDateColumn()
   updatedAt!: Date;
 }
+
