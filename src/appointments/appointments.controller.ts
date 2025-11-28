@@ -1,38 +1,15 @@
-import {
-  Controller,
-  Post,
-  Body,
-  Get,
-  Param,
-  UsePipes,
-  ValidationPipe,
-  Query,
-  Patch,
-  NotFoundException,
-  ParseUUIDPipe,
-  HttpCode,
-  HttpStatus,
-} from '@nestjs/common';
+import { Controller, Post, Body, Get, Param, UsePipes, ValidationPipe } from '@nestjs/common';
 import { AppointmentsService } from './appointments.service';
 import { SelectTimeDto } from './dto/select-time.dto';
-import { ConfirmAppointmentDto } from './dto/confirm-appointment.dto';
-import { GetAppointmentsFilterDto } from './dto/get-appointments-filter.dto';
-import { CancelAppointmentDto } from './dto/cancel-appointment.dto';
 
-@Controller('api/v1')
+@Controller('api/v1/appointments')
 export class AppointmentsController {
-  constructor(private readonly appointmentsService: AppointmentsService) {}
+  constructor(private readonly apptService: AppointmentsService) {}
 
   @Post('select-time')
-  @UsePipes(new ValidationPipe({ whitelist: true, transform: true }))
-  async selectTime(@Body() dto: SelectTimeDto) {
-    return this.appointmentsService.selectTime(dto);
-  }
-
-  @Post('confirm')
-  @UsePipes(new ValidationPipe({ whitelist: true, transform: true }))
-  async confirm(@Body() dto: ConfirmAppointmentDto) {
-    return this.appointmentsService.confirmAppointment(dto);
+  @UsePipes(new ValidationPipe({ transform: true }))
+  async selectTime(@Body() body: SelectTimeDto & { date: string }) {
+    return this.apptService.selectTime(body);
   }
 
   @Get(':id')
