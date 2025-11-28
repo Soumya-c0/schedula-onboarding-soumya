@@ -11,6 +11,9 @@ import { User } from '../user/user.entity';
 import { SelectTimeDto } from './dto/select-time.dto';
 import { ConfirmAppointmentDto } from './dto/confirm-appointment.dto';
 import { parse } from 'date-fns';
+import { NotFoundException } from '@nestjs/common/exceptions/not-found.exception';
+import { SlotAllocation } from '../elastic/slot-allocation.entity';
+import { ElasticSlotsService } from '../elastic/elastic-slots.service';
 
 @Injectable()
 export class AppointmentsService {
@@ -22,6 +25,10 @@ export class AppointmentsService {
     private doctorRepo: Repository<Doctor>,
     @InjectRepository(User)
     private userRepo: Repository<User>,
+    @InjectRepository(SlotAllocation)
+    private readonly allocRepo: Repository<SlotAllocation>,
+
+    private elasticService: ElasticSlotsService,
   ) {}
 
   private buildDateFromParts(dateStr: string, timeHHMM: string) {
@@ -221,4 +228,60 @@ export class AppointmentsService {
 
     return this.apptRepo.save(appt);
   }
+
+  async rescheduleAppointment(
+  appointmentId: string,
+  userId: string,
+  newScheduledAt: string,
+  scheduleKind: 'wave' | 'stream',
+) {
+  const existing = await this.apptRepo.findOne({ where: { id: appointmentId } });
+
+  if (!existing) {
+    throw new NotFoundException('Appointment not found');
+  }
+
+  if (existing.userId !== userId) {
+    throw new BadRequestException('User mismatch');
+  }
+
+  // 1. Free old slot allocation
+  const oldAllocation = await this.allocRepo.findOne({
+    where: { appointmentId: existing.id },
+  });
+
+  if (oldAllocation) {
+    await this.allocRepo.remove(oldAllocation);
+  }
+
+  // 2. Run same logic used in "select-time"
+ const dateStr = newScheduledAt.split('T')[0];   // extract YYYY-MM-DD
+
+ let slotTime: string | undefined;
+
+if (scheduleKind === 'wave') {
+  slotTime = newScheduledAt.split('T')[1].slice(0,5); // "HH:MM"
+}
+const selectDto: any = {
+  doctorId: existing.doctorId,
+  userId: existing.userId,
+  scheduleKind,
+  date: dateStr,
+  slotTime,
+  scheduledAt: newScheduledAt,
+};
+
+  const newSlot = await this.selectTime(selectDto);
+
+  // 3. Update appointment with new time
+  existing.scheduledAt = new Date(newScheduledAt);
+  const updated = await this.apptRepo.save(existing);
+
+  return {
+    message: 'Appointment rescheduled',
+    appointment: updated,
+    allocation: newSlot,
+  };
+}
+
 }
