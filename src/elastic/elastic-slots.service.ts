@@ -151,6 +151,37 @@ async shrinkSession(doctorId: number, date: string, reduceCapacity: number) {
   return this.elasticRepo.save(slot);
 }
 
+async shrinkStreamSession(
+  doctorId: number,
+  date: string,
+  reduceCapacity: number,
+) {
+  const slot = await this.elasticRepo.findOne({ where: { doctorId, date } });
+
+  if (!slot) {
+    throw new NotFoundException('Elastic slot not found');
+  }
+
+  if (slot.mode !== 'stream') {
+    throw new BadRequestException('Shrink is only valid for stream mode');
+  }
+
+  // Count existing allocations for stream mode
+  const existingAllocationsCount = await this.allocRepo.count({
+    where: { elasticSlotId: slot.id },
+  });
+
+  const newCapacity = slot.capacity - reduceCapacity;
+
+  if (newCapacity < existingAllocationsCount) {
+    throw new BadRequestException(
+      `Cannot shrink below allocated appointments (${existingAllocationsCount})`,
+    );
+  }
+
+  slot.capacity = newCapacity;
+  return this.elasticRepo.save(slot);
+}
 
 
 }

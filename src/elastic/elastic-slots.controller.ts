@@ -15,6 +15,8 @@ import { CreateElasticSlotDto } from './dto/create-elastic-slot.dto';
 import { ExpandSessionDto } from './dto/expand-session.dto';
 import { ExpandStreamSessionDto } from './dto/expand-stream.dto';
 import { ShrinkSessionDto } from './dto/shrink-session.dto';
+import { ShrinkStreamDto } from './dto/shrink-stream.dto';
+
 
 @Controller('api/v1')
 export class ElasticSlotsController {
@@ -82,6 +84,19 @@ async shrinkSession(
   @Body() dto: ShrinkSessionDto,
 ) {
   return this.elasticService.shrinkSession(
+    doctorId,
+    date,
+    dto.reduceCapacity,
+  );
+}
+
+@Patch('doctors/:id/elastic-slots/shrink-stream')
+async shrinkStream(
+  @Param('id', ParseIntPipe) doctorId: number,
+  @Query('date') date: string,
+  @Body() dto: ShrinkStreamDto,
+) {
+  return this.elasticService.shrinkStreamSession(
     doctorId,
     date,
     dto.reduceCapacity,

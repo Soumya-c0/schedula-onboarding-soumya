@@ -10,9 +10,9 @@ import { VerificationModule } from './verification/verification.module';
 import { DoctorModule } from './doctor/doctor.module';
 import { AppointmentsModule } from './appointments/appointments.module';
 import { Appointment } from './appointments/appointment.entity';
-import { ElasticSlot } from './elastic/elastic-slot.entity';
 import { ElasticModule } from './elastic/elastic.module';
-import { SlotAllocation } from './elastic/slot-allocation.entity'; 
+import { ElasticSlot } from './elastic/elastic-slot.entity';
+import { SlotAllocation } from './elastic/slot-allocation.entity';
 
 @Module({
   imports: [
