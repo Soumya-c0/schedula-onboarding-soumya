@@ -33,7 +33,7 @@ export class ElasticSlot {
   capacity!: number;
 
   @Column({ type: 'time', nullable: true })
-  sessionStartTime?: string;
+  sessionStartTime!: string;
 
   @CreateDateColumn()
   createdAt!: Date;

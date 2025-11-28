@@ -8,6 +8,7 @@ import { Not, Between } from 'typeorm';
 import { SlotAllocation } from './slot-allocation.entity';
 import { StreamAllocationService } from './stream-allocation.service';
 import { DataSource } from 'typeorm';
+import { UpdateElasticSessionDto } from './dto/update-elastic-session.dto';
 
 @Injectable()
 export class ElasticSlotsService {
@@ -17,6 +18,9 @@ export class ElasticSlotsService {
 
     @InjectRepository(Appointment)
     private readonly appointmentRepo: Repository<Appointment>,
+
+    @InjectRepository(SlotAllocation)
+    private readonly allocRepo: Repository<SlotAllocation>,
 
     private readonly streamAllocationService: StreamAllocationService,
   ) {}
@@ -117,6 +121,140 @@ async expandStreamSession(doctorId: number, date: string, addCapacity: number) {
     date,
     addCapacity,
   );
+}
+
+async shrinkSession(doctorId: number, date: string, reduceCapacity: number) {
+  const slot = await this.elasticRepo.findOne({ where: { doctorId, date } });
+
+  if (!slot) {
+    throw new NotFoundException('Elastic slot config not found');
+  }
+
+  if (slot.mode !== 'wave') {
+    throw new BadRequestException('Shrink only valid for wave mode');
+  }
+
+  // Count allocated appointments
+  const existingAllocations = await this.allocRepo.count({
+    where: { elasticSlotId: slot.id },
+  });
+
+  const newCapacity = slot.capacity - reduceCapacity;
+
+  if (newCapacity < existingAllocations) {
+    throw new BadRequestException(
+      `Cannot shrink below already allocated appointments (${existingAllocations})`,
+    );
+  }
+
+  slot.capacity = newCapacity;
+
+  return this.elasticRepo.save(slot);
+}
+
+async shrinkStreamSession(
+  doctorId: number,
+  date: string,
+  reduceCapacity: number,
+) {
+  const slot = await this.elasticRepo.findOne({ where: { doctorId, date } });
+
+  if (!slot) {
+    throw new NotFoundException('Elastic slot not found');
+  }
+
+  if (slot.mode !== 'stream') {
+    throw new BadRequestException('Shrink is only valid for stream mode');
+  }
+
+  // Count existing allocations for stream mode
+  const existingAllocationsCount = await this.allocRepo.count({
+    where: { elasticSlotId: slot.id },
+  });
+
+  const newCapacity = slot.capacity - reduceCapacity;
+
+  if (newCapacity < existingAllocationsCount) {
+    throw new BadRequestException(
+      `Cannot shrink below allocated appointments (${existingAllocationsCount})`,
+    );
+  }
+
+  slot.capacity = newCapacity;
+  return this.elasticRepo.save(slot);
+}
+
+async updateConfig(
+  doctorId: number,
+  date: string,
+  dto: UpdateElasticSessionDto,
+) {
+  const slot = await this.elasticRepo.findOne({
+    where: { doctorId, date },
+  });
+
+  if (!slot) throw new NotFoundException("Elastic slot config not found");
+  if (!slot.sessionStartTime) {
+  throw new BadRequestException('sessionStartTime required for wave/stream scheduling');
+}
+
+const [sh, sm] = slot.sessionStartTime!.split(':').map(Number);
+
+
+  // Capture old values
+  const oldMode = slot.mode;
+  const oldDuration = slot.slotDuration;
+  const oldStart = slot.sessionStartTime;
+
+  // Apply new values
+  if (dto.mode) slot.mode = dto.mode;
+  if (dto.slotDuration) slot.slotDuration = dto.slotDuration;
+  if (dto.sessionStartTime) slot.sessionStartTime = dto.sessionStartTime;
+
+  // VALIDATION 1: Recompute timeline
+  const timeline = this.computeTimeline(slot);
+
+  // VALIDATION 2: fetch existing allocations
+  const existing = await this.allocRepo.find({
+    where: { elasticSlotId: slot.id },
+    order: { position: 'ASC' },
+  });
+
+  // VALIDATION 3: ensure all existing appointments fit
+  if (existing.length > timeline.length)
+    throw new BadRequestException(
+      "Cannot update — new configuration too small for existing allocations",
+    );
+
+  // VALIDATION 4: reassign appointment slots
+  for (let i = 0; i < existing.length; i++) {
+    const alloc = existing[i];
+    alloc.allocatedAt = timeline[i];
+    alloc.position = i + 1;
+    await this.allocRepo.save(alloc);
+  }
+
+  return this.elasticRepo.save(slot);
+}
+computeTimeline(slot: ElasticSlot): string[] {
+  const result = [];
+  const [sh, sm] = slot.sessionStartTime.split(':').map(Number);
+
+  let minutes = sh * 60 + sm;
+
+  for (let i = 0; i < slot.capacity; i++) {
+    const hrs = Math.floor(minutes / 60);
+    const mins = minutes % 60;
+
+    result.push(
+      `${hrs.toString().padStart(2, '0')}:${mins
+        .toString()
+        .padStart(2, '0')}`
+    );
+
+    minutes += slot.slotDuration;
+  }
+  return result;
 }
 
 

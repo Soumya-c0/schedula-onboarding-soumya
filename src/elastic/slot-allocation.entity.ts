@@ -26,7 +26,7 @@ export class SlotAllocation {
 
   // allocated time for this appointment in timestamp with timezone
   @Column({ type: 'timestamp with time zone' })
-  allocatedAt!: Date;
+  allocatedAt!: string;
 
   @Column({ type: 'int', nullable: true })
   position?: number; // 1-based order in the stream
