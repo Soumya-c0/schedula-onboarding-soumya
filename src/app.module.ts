@@ -13,13 +13,13 @@ import { Appointment } from './appointments/appointment.entity';
 import { ElasticModule } from './elastic/elastic.module';
 import { SlotAllocation } from './elastic/slot-allocation.entity';
 import { ElasticSlot } from './elastic/elastic-slot.entity';
+import { DashboardModule } from './dashboard/dashboard.module';
 
 @Module({
   imports: [
     ConfigModule.forRoot({
       isGlobal: true,
     }),
-
     TypeOrmModule.forRoot({
       type: 'postgres',
       host: process.env.DB_HOST,
@@ -37,6 +37,7 @@ import { ElasticSlot } from './elastic/elastic-slot.entity';
     DoctorModule,
     AppointmentsModule, 
     ElasticModule,
+    DashboardModule,
   ],
 })
 export class AppModule {}

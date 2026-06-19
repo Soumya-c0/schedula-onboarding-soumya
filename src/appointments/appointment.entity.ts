@@ -49,7 +49,13 @@ export class Appointment {
 
   // confirmed, cancelled, etc.
   @Column({ type: 'varchar', default: 'pending' })
-  status!: 'pending' | 'confirmed' | 'cancelled' | string;
+status!:
+  | 'pending'
+  | 'confirmed'
+  | 'completed'
+  | 'cancelled'
+  | 'rescheduled'
+  | 'no_show';
 
   @CreateDateColumn()
   createdAt!: Date;

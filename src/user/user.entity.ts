@@ -29,6 +29,9 @@ export class User {
   @Column({ type: 'boolean', default: false })
   isVerified!: boolean;
 
+  @Column({ type: 'boolean', default: false })
+  isOnboarded!: boolean;
+
   @OneToMany(() => Doctor, (doctor) => doctor.user)
   doctors!: Doctor[];
 

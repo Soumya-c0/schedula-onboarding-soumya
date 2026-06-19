@@ -1,4 +1,18 @@
-import { Controller, Post, Body, Get, Param, UsePipes, ValidationPipe } from '@nestjs/common';
+import {
+  Controller,
+  Post,
+  Body,
+  Get,
+  Param,
+  UsePipes,
+  ValidationPipe,
+  Query,
+  Patch,
+  HttpCode,
+  HttpStatus,
+  ParseUUIDPipe,
+  NotFoundException,
+} from '@nestjs/common';
 import { AppointmentsService } from './appointments.service';
 import { SelectTimeDto } from './dto/select-time.dto';
 import { ConfirmAppointmentDto } from './dto/confirm-appointment.dto';
@@ -8,13 +22,37 @@ import { RescheduleAppointmentDto } from './dto/reschedule-appointment.dto';
 
 @Controller('api/v1/appointments')
 export class AppointmentsController {
-  constructor(private readonly apptService: AppointmentsService) {}
+  constructor(private readonly appointmentsService: AppointmentsService) {}
 
   @Post('select-time')
   @UsePipes(new ValidationPipe({ transform: true }))
   async selectTime(@Body() body: SelectTimeDto & { date: string }) {
-    return this.apptService.selectTime(body);
+    return this.appointmentsService.selectTime(body);
   }
+
+  @Patch(':id/confirm')
+async confirmAppointment(
+  @Param('id', ParseUUIDPipe) appointmentId: string,
+  @Body() body: { userId: string },
+) {
+  return this.appointmentsService.confirmAppointment({
+    appointmentId,
+    userId: body.userId,
+  });
+}
+@Patch(':id/complete')
+async completeAppointment(
+  @Param('id', ParseUUIDPipe) appointmentId: string,
+) {
+  return this.appointmentsService.completeAppointment(
+    appointmentId,
+  );
+}
+
+@Get()
+async getAllAppointments() {
+  return this.appointmentsService.getAllAppointments();
+}
 
   @Get(':id')
   async getOne(@Param('id') id: string) {
@@ -33,7 +71,7 @@ export class AppointmentsController {
   }
 
   // PATCH /api/v1/appointments/:id/cancel
-  @Patch('appointments/:id/cancel')
+  @Patch(':id/cancel')
   @HttpCode(HttpStatus.OK)
   async cancelAppointment(
     @Param('id', ParseUUIDPipe) appointmentId: string,
@@ -49,7 +87,7 @@ export class AppointmentsController {
     return { message: 'Appointment cancelled', appointment: updated };
   }
 
-  @Patch('appointments/:id/reschedule')
+  @Patch(':id/reschedule')
 async reschedule(
   @Param('id', ParseUUIDPipe) appointmentId: string,
   @Body() dto: RescheduleAppointmentDto,

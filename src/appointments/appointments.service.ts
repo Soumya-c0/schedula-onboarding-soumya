@@ -156,7 +156,26 @@ export class AppointmentsService {
     appt.status = 'confirmed';
     return await this.apptRepo.save(appt);
   }
+async completeAppointment(appointmentId: string) {
+  const appt = await this.apptRepo.findOne({
+    where: { id: appointmentId },
+  });
 
+  if (!appt) {
+    throw new NotFoundException('Appointment not found');
+  }
+
+  if (appt.status !== 'confirmed') {
+    throw new BadRequestException(
+      'Only confirmed appointments can be completed',
+    );
+  }
+
+  appt.status = 'completed';
+  appt.endTime = new Date();
+
+  return this.apptRepo.save(appt);
+}
   // --------------------------------------------------------------------
   // 3️⃣ GET APPOINTMENT DETAILS
   // --------------------------------------------------------------------
@@ -172,48 +191,58 @@ export class AppointmentsService {
   }
 
   async getAppointmentsForPatient(
-    patientId: number,
-    filter?: 'upcoming' | 'past' | 'cancelled',
-  ): Promise<Appointment[]> {
-    const now = new Date();
+  patientId: number,
+  filter?: 'upcoming' | 'past' | 'cancelled',
+): Promise<Appointment[]> {
+  const now = new Date();
 
-    if (filter === 'upcoming') {
-      return this.apptRepo.find({
-        where: {
-          patientId,
-          scheduledAt: MoreThan(now),
-          isCancelled: false,
-          // status is not cancelled
-        },
-        // add condition for status != 'cancelled' via query builder if you store statuses as strings
-        order: { scheduledAt: 'ASC' },
-      });
-    }
+  // Upcoming appointments
+  if (filter === 'upcoming') {
+    const appointments = await this.apptRepo.find({
+      where: {
+        patientId,
+        scheduledAt: MoreThan(now),
+      },
+      order: { scheduledAt: 'ASC' },
+    });
 
-    if (filter === 'past') {
-      return this.apptRepo.find({
-        where: {
-          patientId,
-          scheduledAt: LessThan(now),
-          isCancelled: false,
-        },
-        order: { scheduledAt: 'DESC' },
-      });
-    }
+    return appointments.filter(
+      (a) => a.status !== 'cancelled',
+    );
+  }
 
-    if (filter === 'cancelled') {
-      return this.apptRepo.find({
-        where: { patientId , isCancelled: true, },
-        order: { scheduledAt: 'DESC' },
-      });
-    }
+  // Past appointments
+  if (filter === 'past') {
+    const appointments = await this.apptRepo.find({
+      where: {
+        patientId,
+        scheduledAt: LessThan(now),
+      },
+      order: { scheduledAt: 'DESC' },
+    });
 
-    // no filter: return all
+    return appointments.filter(
+      (a) => a.status !== 'cancelled',
+    );
+  }
+
+  // Cancelled appointments
+  if (filter === 'cancelled') {
     return this.apptRepo.find({
-      where: { patientId },
+      where: {
+        patientId,
+        status: 'cancelled',
+      },
       order: { scheduledAt: 'DESC' },
     });
   }
+
+  // All appointments
+  return this.apptRepo.find({
+    where: { patientId },
+    order: { scheduledAt: 'DESC' },
+  });
+}
 
   /**
    * Cancel appointment by id: set status = 'cancelled', set cancelledAt and optionally store reason
@@ -222,6 +251,7 @@ export class AppointmentsService {
     const appt = await this.apptRepo.findOne({ where: { id: appointmentId } });
     if (!appt) return null;
 
+    appt.status = 'cancelled';
     appt.isCancelled = true;
     appt.cancelledAt = new Date();
     appt.cancellationReason = reason ?? undefined;
@@ -283,5 +313,12 @@ const selectDto: any = {
     allocation: newSlot,
   };
 }
-
+async getAllAppointments() {
+  return this.apptRepo.find({
+    relations: ['doctor', 'user'],
+    order: {
+      scheduledAt: 'DESC',
+    },
+  });
+}
 }

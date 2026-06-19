@@ -229,7 +229,10 @@ const [sh, sm] = slot.sessionStartTime!.split(':').map(Number);
   // VALIDATION 4: reassign appointment slots
   for (let i = 0; i < existing.length; i++) {
     const alloc = existing[i];
-    alloc.allocatedAt = timeline[i];
+    const [hours, minutes] = timeline[i].split(':').map(Number);
+    const allocatedDate = new Date(`${slot.date}T00:00:00`);
+    allocatedDate.setHours(hours, minutes, 0, 0);
+    alloc.allocatedAt = allocatedDate;
     alloc.position = i + 1;
     await this.allocRepo.save(alloc);
   }
